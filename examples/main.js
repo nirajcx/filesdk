@@ -40,3 +40,46 @@ try {
 } catch (error) {
   console.log("Duplicate name:", error.message);
 }
+
+const projects = sdk.createFolder(documents.id, "Projects");
+
+const app = sdk.createFile(projects.id, "App.jsx");
+
+const backup = sdk.copy(documents.id, images.id);
+console.log("Copied folder:", backup.name);
+console.log("New folder ID:", backup.id !== documents.id);
+
+const firstCopy = sdk.copy(app.id, projects.id);
+const secondCopy = sdk.copy(app.id, projects.id);
+console.log("Repeated copies:", firstCopy.name, secondCopy.name);
+
+try {
+  sdk.copy(documents.id, projects.id);
+} catch (error) {
+  console.log("Invalid destination:", error.message);
+}
+
+console.log("Before Delete");
+
+console.dir(sdk.getTree(), { depth: null });
+
+sdk.delete(documents.id);
+
+console.log("Backup after deleting the original:");
+console.dir(sdk.getTree(backup.id), { depth: null });
+
+console.log("After Delete");
+
+console.dir(sdk.getTree(), { depth: null });
+
+try {
+  console.log(sdk.getItem(app.id));
+} catch (error) {
+  console.log(error.message);
+}
+
+try {
+  sdk.delete("root");
+} catch (error) {
+  console.log(error.message);
+}

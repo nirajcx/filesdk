@@ -125,13 +125,14 @@ export function renameItem(nodes, id, name) {
   };
 }
 
-function validateMove(nodes, item, destination) {
+function validateDestination(nodes, item, destination) {
   let current = destination;
 
   while (current) {
     if (current.id === item.id) {
-      throw new Error("Cannot move a folder into itself or its descendants");
+      throw new Error("Cannot place a folder inside itself or its descendants");
     }
+
     current = nodes[current.parentId];
   }
 }
@@ -152,7 +153,7 @@ export function moveItem(nodes, id, destinationId) {
     return { updatedNodes: nodes, item };
   }
 
-  validateMove(nodes, item, destination);
+  validateDestination(nodes, item, destination);
   validateName(nodes, destination, item.name);
 
   const oldParent = getNode(nodes, item.parentId);
@@ -181,4 +182,107 @@ export function moveItem(nodes, id, destinationId) {
   });
 
   return { updatedNodes, item: updatedItem };
+}
+
+export function deleteItem(nodes, id) {
+  const item = getNode(nodes, id);
+
+  if (item.id === "root") {
+    throw new Error("Cannot delete root");
+  }
+
+  const parentItem = getNode(nodes, item.parentId);
+
+  const updatedNodes = { ...nodes };
+
+  function removeBranch(nodeId) {
+    const node = getNode(nodes, nodeId);
+
+    if (node.type === "folder") {
+      node.children.forEach((childId) => {
+        removeBranch(childId);
+      });
+    }
+    delete updatedNodes[nodeId];
+  }
+
+  removeBranch(id);
+
+  const updatedParent = Object.freeze({
+    ...parentItem,
+    children: Object.freeze(
+      parentItem.children.filter((childId) => childId !== id),
+    ),
+  });
+
+  updatedNodes[parentItem.id] = updatedParent;
+
+  return {
+    updatedNodes: Object.freeze(updatedNodes),
+    item,
+  };
+}
+
+function getCopyName(nodes, destination, source) {
+  const names = new Set(
+    destination.children.map((id) => nodes[id].name.toLowerCase()),
+  );
+
+  if (!names.has(source.name.toLowerCase())) return source.name;
+
+  // Keep the extension on files, but treat .env and dotted folders as whole names.
+  const dot = source.type === "file" ? source.name.lastIndexOf(".") : -1;
+  const base = dot > 0 ? source.name.slice(0, dot) : source.name;
+  const extension = source.name.slice(base.length);
+  let name = `${base} copy${extension}`;
+  let number = 2;
+
+  while (names.has(name.toLowerCase())) {
+    name = `${base} copy ${number}${extension}`;
+    number++;
+  }
+
+  return name;
+}
+
+export function copyItem(nodes, id, destinationId) {
+  const source = getNode(nodes, id);
+  const destination = getNode(nodes, destinationId);
+
+  if (source.id === "root") {
+    throw new Error("Cannot copy root");
+  }
+
+  if (destination.type !== "folder") {
+    throw new Error("Destination must be a folder");
+  }
+
+  validateDestination(nodes, source, destination);
+  const updatedNodes = { ...nodes };
+
+  function copyBranch(node, parentId, name = node.name) {
+    const copy = { ...node, id: crypto.randomUUID(), parentId, name };
+
+    if (node.type === "folder") {
+      const children = node.children.map((childId) => {
+        const child = getNode(nodes, childId);
+        const copiedChild = copyBranch(child, copy.id);
+        return copiedChild.id;
+      });
+      copy.children = Object.freeze(children);
+    }
+
+    updatedNodes[copy.id] = Object.freeze(copy);
+    return copy;
+  }
+
+  const name = getCopyName(nodes, destination, source);
+  const item = copyBranch(source, destinationId, name);
+
+  updatedNodes[destinationId] = Object.freeze({
+    ...destination,
+    children: Object.freeze([...destination.children, item.id]),
+  });
+
+  return { updatedNodes: Object.freeze(updatedNodes), item };
 }
