@@ -124,3 +124,61 @@ export function renameItem(nodes, id, name) {
     item: updatedItem,
   };
 }
+
+function validateMove(nodes, item, destination) {
+  let current = destination;
+
+  while (current) {
+    if (current.id === item.id) {
+      throw new Error("Cannot move a folder into itself or its descendants");
+    }
+    current = nodes[current.parentId];
+  }
+}
+
+export function moveItem(nodes, id, destinationId) {
+  const item = getNode(nodes, id);
+  const destination = getNode(nodes, destinationId);
+
+  if (id === "root") {
+    throw new Error("Cannot move root");
+  }
+
+  if (destination.type !== "folder") {
+    throw new Error("Destination must be a folder");
+  }
+
+  if (item.parentId === destinationId) {
+    return { updatedNodes: nodes, item };
+  }
+
+  validateMove(nodes, item, destination);
+  validateName(nodes, destination, item.name);
+
+  const oldParent = getNode(nodes, item.parentId);
+  const updatedOldParent = Object.freeze({
+    ...oldParent,
+    children: Object.freeze(
+      oldParent.children.filter((childId) => childId !== id),
+    ),
+  });
+
+  const updatedDestination = Object.freeze({
+    ...destination,
+    children: Object.freeze([...destination.children, id]),
+  });
+
+  const updatedItem = Object.freeze({
+    ...item,
+    parentId: destinationId,
+  });
+
+  const updatedNodes = Object.freeze({
+    ...nodes,
+    [oldParent.id]: updatedOldParent,
+    [destinationId]: updatedDestination,
+    [id]: updatedItem,
+  });
+
+  return { updatedNodes, item: updatedItem };
+}

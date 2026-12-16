@@ -1,4 +1,4 @@
-import { getNode, createItem, buildTree, renameItem } from "./tree.js";
+import { getNode, createItem, buildTree, renameItem, moveItem } from "./tree.js";
 
 export class FileExplorerSDK {
   #nodes;
@@ -54,6 +54,13 @@ export class FileExplorerSDK {
 
   rename(id, name) {
     const { updatedNodes, item } = renameItem(this.#nodes, id, name);
+
+    this.#nodes = updatedNodes;
+    return item;
+  }
+
+  move(id, destinationId) {
+    const { updatedNodes, item } = moveItem(this.#nodes, id, destinationId);
 
     this.#nodes = updatedNodes;
     return item;
