@@ -1,0 +1,11 @@
+{
+  "name": "filesdk",
+  "version": "1.0.0",
+  "description": "An in-memory file explorer SDK",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "example": "node examples/main.js"
+  },
+  "license": "MIT"
+}
