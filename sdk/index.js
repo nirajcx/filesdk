@@ -1,4 +1,4 @@
-import { getNode, createItem } from "./tree.js";
+import { getNode, createItem, buildTree } from "./tree.js";
 
 export class FileExplorerSDK {
   #nodes;
@@ -46,5 +46,9 @@ export class FileExplorerSDK {
 
   getSnapshot() {
     return this.#nodes;
+  }
+
+  getTree(id = "root") {
+    return buildTree(this.#nodes, id);
   }
 }

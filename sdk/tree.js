@@ -64,3 +64,20 @@ export function createItem(nodes, parentId, name, type) {
     item,
   };
 }
+
+export function buildTree(nodes, id) {
+  const item = getNode(nodes, id);
+
+  if (item.type === "file") {
+    return item;
+  }
+
+  const children = item.children.map((childId) => {
+    return buildTree(nodes, childId);
+  });
+
+  return {
+    ...item,
+    children,
+  };
+}

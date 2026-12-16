@@ -15,3 +15,17 @@ sdk.createFile(images.id, "Logo.svg");
 sdk.createFile("root", "Notes.txt");
 
 console.log(sdk.getSnapshot());
+
+console.log("Complete Tree");
+
+console.dir(sdk.getTree(), {
+  depth: null,
+});
+
+console.log("--------------------");
+
+console.log("Documents Tree");
+
+console.dir(sdk.getTree(documents.id), {
+  depth: null,
+});
