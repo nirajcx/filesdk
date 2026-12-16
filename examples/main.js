@@ -4,25 +4,14 @@ const sdk = new FileExplorerSDK();
 
 const documents = sdk.createFolder("root", "Documents");
 
+sdk.createFile(documents.id, "Resume.pdf");
+sdk.createFile(documents.id, "Project Plan.docx");
+
 const images = sdk.createFolder("root", "Images");
 
-const projects = sdk.createFolder(documents.id, "Projects");
+sdk.createFile(images.id, "Photo.png");
+sdk.createFile(images.id, "Logo.svg");
 
-console.log(sdk.getItem("root"));
-console.log("-----------------------------");
+sdk.createFile("root", "Notes.txt");
 
-console.log(documents.children);
-console.log("-----------------------------");
-
-
-console.log(sdk.getItem(documents.id).children);
-console.log("-----------------------------");
-
-
-try {
-  sdk.createFolder("root", "documents");
-} catch (error) {
-  console.log(error.message);
-}
-
-console.log(sdk.getItem("root"));
+console.log(sdk.getSnapshot());

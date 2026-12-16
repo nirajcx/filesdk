@@ -1,3 +1,5 @@
+import { getNode, createItem } from "./tree.js";
+
 export class FileExplorerSDK {
   #nodes;
 
@@ -14,56 +16,32 @@ export class FileExplorerSDK {
   }
 
   getItem(id) {
-    if (typeof id !== "string" || !Object.hasOwn(this.#nodes, id)) {
-      throw new Error("Item not found");
-    }
-
-    return this.#nodes[id];
+    return getNode(this.#nodes, id);
   }
 
   createFolder(parentId, name) {
-    const parent = this.getItem(parentId);
-
-    if (typeof name !== "string" || !name.trim()) {
-      throw new Error("Folder name is required");
-    }
-    if (parent.type !== "folder") {
-      throw new Error("Invalid parent folder");
-    }
-
-    const cleanName = name.trim();
-
-    const duplicate = parent.children.some((childId) => {
-      const child = this.getItem(childId);
-
-      return child.name.toLowerCase() === cleanName.toLowerCase();
-    });
-
-    if (duplicate) {
-      throw new Error("An item with this name already exists");
-    }
-
-    const id = crypto.randomUUID();
-    const folder = Object.freeze({
-      id,
-      name: cleanName,
-      type: "folder",
+    const { updatedNodes, item } = createItem(
+      this.#nodes,
       parentId,
-      children: Object.freeze([]),
-    });
+      name,
+      "folder",
+    );
 
-    const updatedParent = Object.freeze({
-      ...parent,
-      children: Object.freeze([...parent.children, id]),
-    });
+    this.#nodes = updatedNodes;
 
-    this.#nodes = Object.freeze({
-      ...this.#nodes,
-      [parentId]: updatedParent,
-      [id]: folder,
-    });
+    return item;
+  }
 
-    return folder;
+  createFile(parentId, name) {
+    const { updatedNodes, item } = createItem(
+      this.#nodes,
+      parentId,
+      name,
+      "file",
+    );
+
+    this.#nodes = updatedNodes;
+    return item;
   }
 
   getSnapshot() {
