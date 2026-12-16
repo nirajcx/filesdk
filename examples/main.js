@@ -29,3 +29,14 @@ console.log("Documents Tree");
 console.dir(sdk.getTree(documents.id), {
   depth: null,
 });
+
+const renamed = sdk.rename(documents.id, "Personal");
+console.log("Before rename:", documents.name);
+console.log("After rename:", renamed.name);
+console.log("Same ID:", documents.id === renamed.id);
+
+try {
+  sdk.rename(documents.id, "images");
+} catch (error) {
+  console.log("Duplicate name:", error.message);
+}

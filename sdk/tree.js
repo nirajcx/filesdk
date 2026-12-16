@@ -6,12 +6,32 @@ export function getNode(nodes, id) {
   return nodes[id];
 }
 
-export function createItem(nodes, parentId, name, type) {
-  const parent = getNode(nodes, parentId);
-
+function validateName(nodes, parent, name, excludedId = null) {
   if (typeof name !== "string" || !name.trim()) {
     throw new Error("Item name is required");
   }
+
+  const cleanName = name.trim();
+
+  const duplicate = parent.children.some((childId) => {
+    if (childId === excludedId) {
+      return false;
+    }
+
+    const child = getNode(nodes, childId);
+
+    return child.name.toLowerCase() === cleanName.toLowerCase();
+  });
+
+  if (duplicate) {
+    throw new Error("An item with this name already exists");
+  }
+
+  return cleanName;
+}
+
+export function createItem(nodes, parentId, name, type) {
+  const parent = getNode(nodes, parentId);
 
   if (parent.type !== "folder") {
     throw new Error("Parent must be a folder");
@@ -21,17 +41,7 @@ export function createItem(nodes, parentId, name, type) {
     throw new Error("Invalid item type");
   }
 
-  const cleanName = name.trim();
-
-  const duplicate = parent.children.some((childId) => {
-    const child = getNode(nodes, childId);
-
-    return child.name.toLowerCase() === cleanName.toLowerCase();
-  });
-
-  if (duplicate) {
-    throw new Error("An item with this name already exists");
-  }
+  const cleanName = validateName(nodes, parent, name);
 
   const id = crypto.randomUUID();
 
@@ -79,5 +89,38 @@ export function buildTree(nodes, id) {
   return {
     ...item,
     children,
+  };
+}
+
+export function renameItem(nodes, id, name) {
+  const item = getNode(nodes, id);
+
+  if (item.id === "root") {
+    throw new Error("Cannot rename root");
+  }
+
+  const parent = getNode(nodes, item.parentId);
+  const validatedName = validateName(nodes, parent, name, id);
+
+  if (item.name === validatedName) {
+    return {
+      updatedNodes: nodes,
+      item,
+    };
+  }
+
+  const updatedItem = Object.freeze({
+    ...item,
+    name: validatedName,
+  });
+
+  const updatedNodes = Object.freeze({
+    ...nodes,
+    [id]: updatedItem,
+  });
+
+  return {
+    updatedNodes,
+    item: updatedItem,
   };
 }
