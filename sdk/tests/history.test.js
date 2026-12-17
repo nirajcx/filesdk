@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { FileExplorerSDK } from "../sdk/index.js";
+import { FileExplorerSDK } from "../index.js";
 
 test("undo and redo restore every edit in order", () => {
   const sdk = new FileExplorerSDK();

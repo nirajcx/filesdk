@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { FileExplorerSDK } from "../sdk/index.js";
+import { FileExplorerSDK } from "../index.js";
 
 test("a listener sees committed changes once and can unsubscribe", () => {
   const sdk = new FileExplorerSDK();

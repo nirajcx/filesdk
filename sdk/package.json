@@ -1,0 +1,15 @@
+{
+  "name": "file-explorer-sdk",
+  "version": "1.0.0",
+  "description": "A standalone JavaScript SDK for managing an in-memory file explorer",
+  "private": true,
+  "type": "module",
+  "exports": "./index.js",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  },
+  "license": "MIT"
+}

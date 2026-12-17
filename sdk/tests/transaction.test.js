@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { FileExplorerSDK } from "../sdk/index.js";
+import { FileExplorerSDK } from "../index.js";
 
 test("one undo restores both files after a bulk delete", () => {
   const sdk = new FileExplorerSDK();

@@ -14,6 +14,11 @@ npm run example
 npm test
 ```
 
+The root package manages two npm workspaces. [sdk](sdk/) contains the library
+and its tests. [demo](demo/) depends on the local SDK and is ready for the
+React app. Install dependencies once at the root. The demo can then import
+`FileExplorerSDK` from `"file-explorer-sdk"`.
+
 The [example](examples/main.js) starts with this tree, then runs through edits,
 searches, undo and redo, and a bulk delete. It also prints a few expected errors
 to show what happens when an operation fails.
@@ -233,13 +238,13 @@ results can be read without giving callers write access to internal state.
 
 ## Tests
 
-[Vitest tests](tests/) cover initialization, edits, validation, mutation
+[Vitest tests](sdk/tests/) cover initialization, edits, validation, mutation
 protection, search, history, subscriptions, and transaction rollback. Run the
 whole suite or focus on one file.
 
 ```sh
 npm test
-npm test -- tests/initialization.test.js
+npm test -w sdk -- tests/initialization.test.js
 ```
 
 ## Project status and limitations

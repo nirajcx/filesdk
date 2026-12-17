@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from "vitest";
-import { FileExplorerSDK } from "../sdk/index.js";
+import { FileExplorerSDK } from "../index.js";
 
 let sdk;
 

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { FileExplorerSDK } from "../sdk/index.js";
-import { loadSampleData } from "../examples/sample-data.js";
+import { FileExplorerSDK } from "../index.js";
+import { loadSampleData } from "../../examples/sample-data.js";
 
 test("the default explorer contains only My Files", () => {
   const sdk = new FileExplorerSDK();

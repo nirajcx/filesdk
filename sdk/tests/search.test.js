@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { FileExplorerSDK } from "../sdk/index.js";
+import { FileExplorerSDK } from "../index.js";
 
 test("finds nested items and refreshes their paths after edits", () => {
   const sdk = new FileExplorerSDK();
