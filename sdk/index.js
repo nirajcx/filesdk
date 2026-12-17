@@ -7,15 +7,17 @@ import {
   deleteItem,
   copyItem,
 } from "./tree.js";
+import { runTransaction } from "./transaction.js";
 import { searchItems } from "./search.js";
 
 export class FileExplorerSDK {
+  #inTransaction = false;
   #nodes;
   #past = [];
   #future = [];
   #listeners = new Set();
 
-  constructor() {
+  constructor(initialize) {
     const root = Object.freeze({
       id: "root",
       name: "My Files",
@@ -25,6 +27,11 @@ export class FileExplorerSDK {
     });
 
     this.#nodes = Object.freeze({ root });
+
+    // The initial tree is the starting point for undo.
+    if (initialize !== undefined) {
+      this.#nodes = runTransaction(this.#nodes, initialize).updatedNodes;
+    }
   }
 
   subscribe = (listener) => {
@@ -53,7 +60,29 @@ export class FileExplorerSDK {
     }
   }
 
+  #assertWritable() {
+    if (this.#inTransaction) {
+      throw new Error("Use tx methods during a transaction");
+    }
+  }
+
+  transaction(callback) {
+    this.#assertWritable();
+    this.#inTransaction = true;
+
+    let batch;
+    try {
+      batch = runTransaction(this.#nodes, callback);
+    } finally {
+      this.#inTransaction = false;
+    }
+
+    this.#commit(batch.updatedNodes, "transaction", null);
+    return batch.result;
+  }
+
   #commit(updatedNodes, type, item) {
+    this.#assertWritable();
     // Renaming to the same name or moving within a folder keeps redo available.
     if (updatedNodes === this.#nodes) return;
 
@@ -71,6 +100,7 @@ export class FileExplorerSDK {
   }
 
   undo() {
+    this.#assertWritable();
     if (!this.canUndo()) return false;
 
     this.#future.push(this.#nodes);
@@ -80,6 +110,7 @@ export class FileExplorerSDK {
   }
 
   redo() {
+    this.#assertWritable();
     if (!this.canRedo()) return false;
 
     this.#past.push(this.#nodes);

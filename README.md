@@ -1,2 +1,259 @@
-# filesdk
-A simple JavaScript File Explorer SDK
+# File Explorer SDK
+
+A JavaScript SDK for managing files and folders in memory. It supports nested
+folders, search, undo and redo, change subscriptions, and atomic transactions.
+The SDK runs independently of React and has no runtime dependencies.
+
+## Run the example
+
+Use Node.js 24 and npm. From the repository root, run the following commands.
+
+```sh
+npm ci
+npm run example
+npm test
+```
+
+The [example](examples/main.js) starts with this tree, then runs through edits,
+searches, undo and redo, and a bulk delete. It also prints a few expected errors
+to show what happens when an operation fails.
+
+```text
+My Files
+├── Documents
+│   ├── Resume.pdf
+│   └── Project Plan.docx
+├── Images
+│   ├── Photo.png
+│   └── Logo.svg
+└── Notes.txt
+```
+
+## Getting started
+
+Run the JavaScript examples in order from an ES module at the repository root.
+
+```js
+import { FileExplorerSDK } from "./sdk/index.js";
+import { loadSampleData } from "./examples/sample-data.js";
+
+const sdk = new FileExplorerSDK(loadSampleData);
+
+console.log(sdk.canUndo()); // false
+console.log(sdk.getTree().children.map((item) => item.name));
+// ["Documents", "Images", "Notes.txt"]
+
+const work = sdk.createFolder("root", "Work");
+const draft = sdk.createFile(work.id, "Draft.txt");
+sdk.rename(draft.id, "Report.txt");
+
+console.log(sdk.getItem(draft.id).name); // Report.txt
+```
+
+Use `new FileExplorerSDK()` for an empty **My Files** folder. To supply your own
+starting tree, pass a synchronous function to the constructor. It receives the
+same editor as a [transaction](#atomic-transactions).
+
+```js
+const project = new FileExplorerSDK((tx) => {
+  const src = tx.createFolder("root", "src");
+  tx.createFile(src.id, "index.js");
+});
+```
+
+Initialization runs once per instance. Invalid data makes the constructor
+throw. A successful initialization sets the first snapshot with both history
+stacks empty. Undo can take you back to that tree and stops there.
+
+## Public API
+
+### Read and edit items
+
+All IDs and names are strings. The root ID is always `"root"`. Use the IDs
+returned by the SDK for everything else.
+
+| Method                         | Return value                                                                       |
+| ------------------------------ | ---------------------------------------------------------------------------------- |
+| `getItem(id)`                  | The current frozen item. A folder's `children` contains IDs.                       |
+| `getTree(id = "root")`         | The requested subtree with nested child objects, or a single file.                 |
+| `getSnapshot()`                | The frozen map of all items keyed by ID. Its reference stays stable between edits. |
+| `createFile(parentId, name)`   | The new file.                                                                      |
+| `createFolder(parentId, name)` | The new folder with an empty child list.                                           |
+| `rename(id, name)`             | The renamed item with its original ID.                                             |
+| `move(id, destinationId)`      | The moved item with its original ID and updated parent.                            |
+| `copy(id, destinationId)`      | The new copy. Each descendant also receives a fresh ID.                            |
+| `delete(id)`                   | The removed item. Deleting a folder removes its entire subtree.                    |
+
+An item you already hold describes the moment you read it. After an edit,
+use `getItem(id)` to read the latest version.
+
+```js
+const archive = sdk.createFolder("root", "Archive");
+const backup = sdk.copy(draft.id, archive.id);
+sdk.move(draft.id, "root");
+sdk.delete(draft.id);
+
+console.log(sdk.getItem(backup.id).name); // Report.txt
+```
+
+### Validation and errors
+
+Names are trimmed and must contain at least one non-space character. Sibling
+names are unique across files and folders, ignoring case. Copying into a folder
+that already contains `Report.txt` produces `Report copy.txt`, then
+`Report copy 2.txt`.
+
+Only folders can contain items. A folder cannot be moved or copied into itself
+or a descendant. The root cannot be renamed, moved, copied, or deleted.
+
+Invalid edits throw before changing the snapshot or history. Looking up a
+missing ID also throws. Catch errors at the point where you can show a message
+or choose another action.
+
+```js
+try {
+  sdk.createFile("root", "notes.TXT");
+} catch (error) {
+  console.log(error.message); // An item with this name already exists
+}
+```
+
+### Search
+
+`search(query = "", options = {})` matches part of a name anywhere in the
+hierarchy. Matching ignores case and trims the query. An empty query includes
+every item except the root, subject to filtering and pagination.
+
+| Option     | Accepted values                      | Default  |
+| ---------- | ------------------------------------ | -------- |
+| `type`     | `"all"`, `"file"`, `"folder"`        | `"all"`  |
+| `sortBy`   | `"name"`, `"type"`                   | `"name"` |
+| `order`    | `"asc"`, `"desc"`                    | `"asc"`  |
+| `page`     | Positive safe integer, starting at 1 | `1`      |
+| `pageSize` | Positive safe integer                | `10`     |
+
+```js
+const results = sdk.search("resume", { type: "file", pageSize: 5 });
+console.log(results.items[0].path); // My Files / Documents / Resume.pdf
+```
+
+The result contains `items`, `total`, `totalPages`, `page`, and `pageSize`.
+Each result includes the item fields and its full display path. Sorting by
+type uses the name as a tie-breaker. Names sort numerically, so File 2 comes
+before File 10 in ascending order. A page beyond the last returns an empty
+`items` array. Invalid options and non-string queries throw.
+
+### Undo and redo
+
+| Method      | Return value                                                     |
+| ----------- | ---------------------------------------------------------------- |
+| `canUndo()` | `true` if an earlier snapshot is available.                      |
+| `canRedo()` | `true` if an undone change can be reapplied.                     |
+| `undo()`    | `true` after restoring the previous snapshot, otherwise `false`. |
+| `redo()`    | `true` after reapplying an undone snapshot, otherwise `false`.   |
+
+A successful edit pushes the previous snapshot onto the undo stack and clears
+redo. Undo moves the current snapshot to the redo stack and restores the last
+undo entry. Redo reverses that process. Restoring a deleted folder brings back
+its descendants, IDs, and child order together.
+
+Failed edits, reads, renaming to the same name, and moving to the current
+parent leave both stacks unchanged.
+
+### Change subscriptions
+
+`subscribe(listener)` registers a function and returns an unsubscribe function.
+Listeners run synchronously after the snapshot and history have been updated.
+
+```js
+const unsubscribe = sdk.subscribe(({ type, item }) => {
+  console.log(type, item?.name);
+});
+
+sdk.rename(backup.id, "Backup.txt"); // rename Backup.txt
+unsubscribe();
+sdk.undo(); // Restores Report.txt without calling this listener
+```
+
+Events contain `{ type, item }`. For `createFile`, `createFolder`, `rename`,
+`move`, `copy`, and `delete`, the item is the operation's return value. For
+`undo`, `redo`, and `transaction`, the item is `null`. Read `getSnapshot()` for
+the complete state.
+
+Registering the same function twice produces one notification per change.
+Calling unsubscribe more than once is safe. A listener that throws is logged
+and the remaining listeners still run. Reads and rejected edits stay silent.
+
+### Atomic transactions
+
+`transaction(callback)` groups edits into one undoable change and returns the
+callback's result. Use the supplied editor for all writes in the callback.
+It exposes the six edit methods listed above with the same arguments and
+return values.
+
+```js
+const removedIds = sdk.transaction((tx) => {
+  const first = tx.delete(work.id);
+  const second = tx.delete(archive.id);
+  return [first.id, second.id];
+});
+
+sdk.undo(); // Restores both folders and their contents
+```
+
+Each edit sees earlier changes in the draft. Reads through the SDK see the
+last committed snapshot until the callback finishes. A changed draft creates
+one history entry and one transaction event. An empty transaction does neither.
+
+If an edit fails or the callback throws, the SDK discards the draft and
+rethrows the error. Catching an edit error inside the callback still cancels
+the batch. History and subscriptions receive no changes from a failed batch.
+
+Transactions are synchronous. Nested transactions, direct SDK writes, undo,
+and redo are blocked during the callback. The editor expires when the callback
+finishes. Rollback covers only SDK data.
+
+## How the SDK stores data
+
+[The SDK](sdk/index.js) owns the current snapshot, two history stacks, and a
+set of listeners. Each item has an `id`, `name`, `type`, and `parentId`. The
+root's parent is `null`. Folders also store an ordered array of child IDs.
+
+- [Tree operations](sdk/tree.js) look up items by ID and build nested objects
+  recursively for `getTree()`. Edits copy the top-level map and replace the
+  affected records. Unchanged records are shared across snapshots.
+- [Search](sdk/search.js) scans the current map, sorts matching items, and
+  follows parent IDs to build paths for the requested page.
+- [Transactions](sdk/transaction.js) reuse the same edit functions and
+  validation rules on a private draft. [Sample data](examples/sample-data.js)
+  lives outside the SDK so each consumer can choose its starting tree.
+
+The map, item records, and child ID arrays are frozen. Tree views and search
+results can be read without giving callers write access to internal state.
+
+## Tests
+
+[Vitest tests](tests/) cover initialization, edits, validation, mutation
+protection, search, history, subscriptions, and transaction rollback. Run the
+whole suite or focus on one file.
+
+```sh
+npm test
+npm test -- tests/initialization.test.js
+```
+
+## Project status and limitations
+
+- The JavaScript SDK and command-line example are implemented. Atomic
+  transactions are the completed bonus feature. Recursive copy is also available.
+- The React and Vite application, UI tests, render observations, and
+  multi-selection controls are pending. The example demonstrates bulk
+  deletion through the SDK.
+- Files contain metadata only. Closing the process or creating a new instance
+  starts a new session. There is no disk or database storage.
+- History has no size limit. Large trees and long editing sessions can use
+  significant memory. Very deep trees may reach the JavaScript recursion limit.
+
+## License
+
+[MIT](LICENSE)

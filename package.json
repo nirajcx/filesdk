@@ -5,7 +5,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "example": "node examples/main.js"
+    "example": "node examples/main.js",
+    "test": "vitest run --dir tests"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
 }

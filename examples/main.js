@@ -1,17 +1,10 @@
 import { FileExplorerSDK } from "../sdk/index.js";
+import { loadSampleData } from "./sample-data.js";
 
-const sdk = new FileExplorerSDK();
+const sdk = new FileExplorerSDK(loadSampleData);
+const [documents, images] = sdk.getTree().children;
 
-const documents = sdk.createFolder("root", "Documents");
-sdk.createFile(documents.id, "Resume.pdf");
-sdk.createFile(documents.id, "Project Plan.docx");
-
-const images = sdk.createFolder("root", "Images");
-sdk.createFile(images.id, "Photo.png");
-sdk.createFile(images.id, "Logo.svg");
-
-sdk.createFile("root", "Notes.txt");
-
+console.log("Can undo at startup:", sdk.canUndo());
 console.log("Search by name:", sdk.search("  RESUME  "));
 console.log("Folders:", sdk.search("", { type: "folder" }));
 
@@ -119,3 +112,27 @@ sdk.redo();
 unsubscribe();
 sdk.delete(draft.id);
 console.log("File deleted after unsubscribe:", !Object.hasOwn(sdk.getSnapshot(), draft.id));
+
+const drafts = sdk.createFolder("root", "Drafts");
+const first = sdk.createFile(drafts.id, "First.txt");
+const second = sdk.createFile(drafts.id, "Second.txt");
+
+sdk.transaction((tx) => {
+  tx.delete(first.id);
+  tx.delete(second.id);
+});
+
+console.log("Files after bulk delete:", sdk.getItem(drafts.id).children.length);
+sdk.undo();
+console.log("Files restored by one undo:", sdk.getItem(drafts.id).children.length);
+
+try {
+  sdk.transaction((tx) => {
+    tx.delete(first.id);
+    tx.delete("missing");
+  });
+} catch (error) {
+  console.log("Transaction cancelled:", error.message);
+}
+
+console.log("Files after rollback:", sdk.getItem(drafts.id).children.length);
