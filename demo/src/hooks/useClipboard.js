@@ -1,11 +1,24 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { selectedRoots } from "../selection.js";
 
-export function useClipboard({ nodes, item, folder, actions, reveal }) {
+export function useClipboard({
+  nodes,
+  item,
+  folder,
+  actions,
+  reveal,
+  selection,
+  onRemember,
+}) {
   const [entry, setEntry] = useState(null);
   const [error, setError] = useState("");
-  const source = entry && nodes[entry.id];
   const cutting = entry?.mode === "cut";
-  const transfer = cutting ? actions.move : actions.copy;
+
+  // A deleted source invalidates the whole batch. Never silently paste a subset.
+  const sources = useMemo(() => {
+    if (!entry || entry.ids.some((id) => !nodes[id])) return [];
+    return selectedRoots(nodes, new Set(entry.ids)).map((id) => nodes[id]);
+  }, [entry, nodes]);
 
   function clear() {
     setEntry(null);
@@ -13,37 +26,50 @@ export function useClipboard({ nodes, item, folder, actions, reveal }) {
   }
 
   function remember(mode) {
-    if (item.id === "root") return;
-    setEntry({ id: item.id, mode });
+    const ids = selection ? selectedRoots(nodes, selection) : [item.id];
+    if (!ids.length || ids.includes("root")) return;
+    setEntry({ ids, mode });
     setError("");
+    onRemember();
   }
 
-  // Removing the source or a parent invalidates the clipboard, even after undo.
   useEffect(() => {
-    if (entry && !source) clear();
-  }, [entry, source]);
+    if (entry && !sources.length) clear();
+  }, [entry, sources]);
 
-  // A paste error belongs to the destination and snapshot that produced it.
   useEffect(() => {
     setError("");
   }, [folder.id, nodes]);
 
+  const sourceIds = useMemo(
+    () => new Set(sources.map((source) => source.id)),
+    [sources],
+  );
   let reason = "";
-  if (source) {
+  if (sources.length) {
     for (let parent = folder; parent; parent = nodes[parent.parentId]) {
-      if (parent.id === source.id) {
-        reason = "Choose a folder outside this folder.";
+      if (sourceIds.has(parent.id)) {
+        reason = "Choose a destination outside the selected folders.";
         break;
       }
     }
-    if (cutting && source.parentId === folder.id) reason = "Choose a different folder.";
+    if (cutting && sources.every((source) => source.parentId === folder.id)) {
+      reason = "Choose a different folder.";
+    }
   }
 
   function paste() {
-    if (!source || reason) return;
+    if (!sources.length || reason || selection) return;
     try {
-      const result = transfer(source.id, folder.id);
-      reveal(result);
+      const ids = [...sourceIds];
+      if (ids.length === 1) {
+        const transfer = cutting ? actions.move : actions.copy;
+        reveal(transfer(ids[0], folder.id));
+      } else {
+        const transfer = cutting ? actions.bulkMove : actions.bulkCopy;
+        const results = transfer(ids, folder.id);
+        reveal(results[0]);
+      }
       setError("");
       if (cutting) clear();
     } catch (err) {
@@ -54,19 +80,35 @@ export function useClipboard({ nodes, item, folder, actions, reveal }) {
   const shortcut = useEffectEvent((event) => {
     if (
       event.defaultPrevented ||
-      event.target.closest("input, textarea, select, [contenteditable], dialog") ||
+      event.target.closest?.(
+        "input, textarea, select, [contenteditable], dialog",
+      ) ||
       document.querySelector("dialog[open]") ||
       !window.getSelection()?.isCollapsed
     )
       return;
-    if (event.key === "Escape" && !document.querySelector(".menu")) clear();
-    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.repeat)
+
+    if (
+      event.key === "Escape" &&
+      !selection &&
+      !document.querySelector(".menu")
+    )
+      clear();
+    if (
+      !(event.ctrlKey || event.metaKey) ||
+      event.altKey ||
+      event.shiftKey ||
+      event.repeat
+    )
       return;
     const key = event.key.toLowerCase();
-    if (key === "v" && source) {
+    if (key === "v" && sources.length && !selection) {
       event.preventDefault();
       paste();
-    } else if (item.id !== "root" && (key === "c" || key === "x")) {
+    } else if (
+      (selection ? selection.size > 0 : item.id !== "root") &&
+      (key === "c" || key === "x")
+    ) {
       event.preventDefault();
       remember(key === "x" ? "cut" : "copy");
     }
@@ -78,5 +120,14 @@ export function useClipboard({ nodes, item, folder, actions, reveal }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  return { source, cutting, reason, remember, paste, clear, error };
+  return {
+    sources,
+    cutting,
+    cutIds: cutting ? sourceIds : null,
+    reason,
+    remember,
+    paste,
+    clear,
+    error,
+  };
 }

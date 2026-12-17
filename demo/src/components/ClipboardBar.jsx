@@ -1,16 +1,20 @@
 import { ClipboardPaste, Copy, Scissors, X } from "lucide-react";
 
 export default function ClipboardBar({ clipboard, folder }) {
-  const { source, cutting, reason, paste, clear } = clipboard;
-  if (!source) return null;
+  const { sources, cutting, reason, paste, clear } = clipboard;
+  if (!sources.length) return null;
   const Icon = cutting ? Scissors : Copy;
 
   return (
     <div className="clipboard">
       <Icon size={17} />
       <div role="status">
-        <strong>{source.name}</strong>
-        <small>{reason || `${cutting ? "Move" : "Copy"} to ${folder.name}`}</small>
+        <strong title={sources.map((item) => item.name).join(", ")}>
+          {sources.length === 1 ? sources[0].name : `${sources.length} items`}
+        </strong>
+        <small>
+          {reason || `${cutting ? "Move" : "Copy"} to ${folder.name}`}
+        </small>
       </div>
       <button disabled={Boolean(reason)} onClick={paste}>
         <ClipboardPaste size={16} />

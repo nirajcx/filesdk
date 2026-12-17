@@ -57,9 +57,9 @@ export default function Actions({
   const dismiss = () => setDialog(null);
   const file = dialog === "createFile";
 
-  function move(id, destinationId) {
+  function move([id], destinationId) {
     const moved = actions.move(id, destinationId);
-    if (clipboard.cutting && clipboard.source?.id === id) clipboard.clear();
+    if (clipboard.cutIds?.has(id)) clipboard.clear();
     onReveal(moved);
   }
 
@@ -114,7 +114,12 @@ export default function Actions({
         )}
       </div>
       {dialog === "move" && (
-        <MoveDialog nodes={nodes} item={item} onDismiss={dismiss} onMove={move} />
+        <MoveDialog
+          nodes={nodes}
+          ids={[item.id]}
+          onDismiss={dismiss}
+          onMove={move}
+        />
       )}
       {dialog === "delete" && (
         <DeleteDialog

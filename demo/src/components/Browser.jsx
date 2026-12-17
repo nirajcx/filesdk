@@ -1,8 +1,19 @@
 import { memo } from "react";
-import { ChevronLeft, ChevronRight, FolderOpen } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, FolderOpen } from "lucide-react";
 import { Artwork, ItemIcon, format } from "./Artwork.jsx";
 
-function Browser({ groups, layout, cutId, selected, open, path, page, pages, turnPage }) {
+function Browser({
+  groups,
+  layout,
+  cutIds,
+  selected,
+  selection,
+  open,
+  path,
+  page,
+  pages,
+  turnPage,
+}) {
   return (
     <>
       {!groups.some((group) => group.items.length) && (
@@ -25,10 +36,21 @@ function Browser({ groups, layout, cutId, selected, open, path, page, pages, tur
                   <button
                     key={item.id}
                     className="card"
-                    data-cut={item.id === cutId}
-                    aria-pressed={selected === item.id}
+                    data-cut={cutIds?.has(item.id) ?? false}
+                    role={selection ? "checkbox" : undefined}
+                    aria-checked={
+                      selection ? selection.has(item.id) : undefined
+                    }
+                    aria-pressed={selection ? undefined : selected === item.id}
                     onClick={() => open(item)}
                   >
+                    {selection && (
+                      <span aria-hidden="true" className="checkmark">
+                        {selection.has(item.id) && (
+                          <Check size={14} strokeWidth={3} />
+                        )}
+                      </span>
+                    )}
                     <span className={`art ${format(item)}`}>
                       <Artwork item={item} />
                     </span>
@@ -38,7 +60,9 @@ function Browser({ groups, layout, cutId, selected, open, path, page, pages, tur
                         <strong>{item.name}</strong>
                         <small>
                           {item.path ||
-                            (item.children ? `${item.children.length} items` : path(item))}
+                            (item.children
+                              ? `${item.children.length} items`
+                              : path(item))}
                         </small>
                       </span>
                     </span>

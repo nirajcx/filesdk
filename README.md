@@ -240,6 +240,27 @@ root's parent is `null`. Folders also store an ordered array of child IDs.
 The map, item records, and child ID arrays are frozen. Tree views and search
 results can be read without giving callers write access to internal state.
 
+## Working with a selection
+
+Click **Select** and choose files or folders in the grid or list. Selection
+persists across filters, pages and folder navigation. **Select all visible**
+only changes the current view. The toolbar shows how many selected items are
+outside that view. Press Escape to leave selection mode.
+
+- **Copy** or **Cut** remembers the selected items. Open the destination
+  folder and press **Paste**. The keyboard shortcuts are Cmd/Ctrl + C, X and V.
+  Copies can be pasted repeatedly. Cut clears after a successful paste.
+  Removing a source invalidates the whole clipboard.
+- **Move to…** opens a destination picker. A selected folder and its
+  descendants are excluded. Items already at the destination stay in place.
+- **Delete selected** opens a confirmation with the names and paths of the
+  affected branches. Deleting a folder includes all its contents.
+
+When a folder and its descendants are selected together, the demo operates on
+the folder once. Each bulk edit uses one SDK transaction. Undo restores the
+whole batch. A failed operation keeps the selection or clipboard available
+for another attempt. The internal clipboard holds IDs for this session only.
+
 ## React rendering
 
 The demo reads the SDK snapshot through `useSyncExternalStore`. Selection,
@@ -290,8 +311,8 @@ The regular production build omits these logs.
 The [SDK tests](sdk/tests/) cover initialization, edits, validation, mutation
 protection, search, history, subscriptions, and transaction rollback. The
 [React tests](demo/tests/) use Vitest, React Testing Library and jsdom to
-check subscription cleanup, UI updates, validation errors, clipboard behavior
-and pagination. The tests simulate opening and closing native dialogs in jsdom.
+check subscription cleanup, UI updates, validation errors, clipboard behavior,
+pagination, multi-selection and rollback. The tests simulate opening and closing native dialogs in jsdom.
 Run both suites from the repository root or target one workspace.
 
 ```sh
@@ -304,9 +325,8 @@ npm test -w sdk -- tests/initialization.test.js
 
 - The JavaScript SDK and command-line example are implemented. Atomic
   transactions are the completed bonus feature. Recursive copy is also available.
-- The React demo supports single-item operations. Multi-selection and bulk
-  deletion in the UI are pending. The standalone example demonstrates bulk
-  deletion through the SDK.
+- The React demo implements multi-selection and atomic bulk deletion. It
+  also supports copying, cutting and moving several items at once.
 - Files contain metadata only. Closing the process or creating a new instance
   starts a new session. There is no disk or database storage.
 - History has no size limit. Large trees and long editing sessions can use

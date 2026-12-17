@@ -6,14 +6,15 @@ const TreeContext = createContext(null);
 
 // Expanded lists read the latest snapshot even when their parent row is unchanged.
 function Rows({ ids }) {
-  const { nodes, expanded, toggle, cutId, selected, current, open } = useContext(TreeContext);
+  const { nodes, expanded, toggle, cutIds, selected, current, open } =
+    useContext(TreeContext);
 
   return ids.map((id) => (
     <TreeNode
       key={id}
       item={nodes[id]}
       expanded={expanded.has(id)}
-      cut={cutId === id}
+      cut={cutIds?.has(id) ?? false}
       selected={selected === id}
       current={current === id}
       open={open}
@@ -34,7 +35,8 @@ const TreeNode = memo(function TreeNode({
   const { id, name, type } = item;
   const folder = type === "folder";
 
-  if (import.meta.env.DEV && import.meta.env.MODE !== "test") console.log("[tree]", item.name);
+  if (import.meta.env.DEV && import.meta.env.MODE !== "test")
+    console.log("[tree]", item.name);
 
   return (
     <li>
