@@ -103,3 +103,19 @@ console.log(
 sdk.undo();
 sdk.rename(app.id, "Main.jsx");
 console.log("Can redo after a new edit:", sdk.canRedo());
+
+console.log("Watching file changes");
+
+const unsubscribe = sdk.subscribe(({ type, item }) => {
+  console.log("Event:", type, item?.name ?? "");
+});
+
+const draft = sdk.createFile("root", "Draft.txt");
+sdk.rename(draft.id, "Draft.txt"); // Same name, no event
+sdk.rename(draft.id, "Final.txt");
+sdk.undo();
+sdk.redo();
+
+unsubscribe();
+sdk.delete(draft.id);
+console.log("File deleted after unsubscribe:", !Object.hasOwn(sdk.getSnapshot(), draft.id));

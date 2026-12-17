@@ -13,6 +13,7 @@ export class FileExplorerSDK {
   #nodes;
   #past = [];
   #future = [];
+  #listeners = new Set();
 
   constructor() {
     const root = Object.freeze({
@@ -26,13 +27,39 @@ export class FileExplorerSDK {
     this.#nodes = Object.freeze({ root });
   }
 
-  #commit(updatedNodes) {
+  subscribe = (listener) => {
+    if (typeof listener !== "function") {
+      throw new TypeError("Listener must be a function");
+    }
+
+    this.#listeners.add(listener);
+
+    return () => {
+      this.#listeners.delete(listener);
+    };
+  };
+
+  #publish(nodes, type, item = null) {
+    this.#nodes = nodes;
+    const event = Object.freeze({ type, item });
+
+    // Changes to subscriptions take effect on the next event.
+    for (const listener of [...this.#listeners]) {
+      try {
+        listener(event);
+      } catch (error) {
+        console.error("File explorer listener failed", error);
+      }
+    }
+  }
+
+  #commit(updatedNodes, type, item) {
     // Renaming to the same name or moving within a folder keeps redo available.
     if (updatedNodes === this.#nodes) return;
 
     this.#past.push(this.#nodes);
     this.#future = [];
-    this.#nodes = updatedNodes;
+    this.#publish(updatedNodes, type, item);
   }
 
   canUndo() {
@@ -47,7 +74,7 @@ export class FileExplorerSDK {
     if (!this.canUndo()) return false;
 
     this.#future.push(this.#nodes);
-    this.#nodes = this.#past.pop();
+    this.#publish(this.#past.pop(), "undo");
 
     return true;
   }
@@ -56,7 +83,7 @@ export class FileExplorerSDK {
     if (!this.canRedo()) return false;
 
     this.#past.push(this.#nodes);
-    this.#nodes = this.#future.pop();
+    this.#publish(this.#future.pop(), "redo");
 
     return true;
   }
@@ -65,9 +92,7 @@ export class FileExplorerSDK {
     return getNode(this.#nodes, id);
   }
 
-  getSnapshot() {
-    return this.#nodes;
-  }
+  getSnapshot = () => this.#nodes;
 
   getTree(id = "root") {
     return buildTree(this.#nodes, id);
@@ -80,42 +105,42 @@ export class FileExplorerSDK {
   createFolder(parentId, name) {
     const { updatedNodes, item } = createItem(this.#nodes, parentId, name, "folder");
 
-    this.#commit(updatedNodes);
+    this.#commit(updatedNodes, "createFolder", item);
     return item;
   }
 
   createFile(parentId, name) {
     const { updatedNodes, item } = createItem(this.#nodes, parentId, name, "file");
 
-    this.#commit(updatedNodes);
+    this.#commit(updatedNodes, "createFile", item);
     return item;
   }
 
   rename(id, name) {
     const { updatedNodes, item } = renameItem(this.#nodes, id, name);
 
-    this.#commit(updatedNodes);
+    this.#commit(updatedNodes, "rename", item);
     return item;
   }
 
   move(id, destinationId) {
     const { updatedNodes, item } = moveItem(this.#nodes, id, destinationId);
 
-    this.#commit(updatedNodes);
+    this.#commit(updatedNodes, "move", item);
     return item;
   }
 
   delete(id) {
     const { updatedNodes, item } = deleteItem(this.#nodes, id);
 
-    this.#commit(updatedNodes);
+    this.#commit(updatedNodes, "delete", item);
     return item;
   }
 
   copy(id, destinationId) {
     const { updatedNodes, item } = copyItem(this.#nodes, id, destinationId);
 
-    this.#commit(updatedNodes);
+    this.#commit(updatedNodes, "copy", item);
     return item;
   }
 }
