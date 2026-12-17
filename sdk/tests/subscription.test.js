@@ -57,3 +57,20 @@ test("one broken listener does not block the next listener", () => {
     log.mockRestore();
   }
 });
+
+test("old cleanup cannot remove a new registration of the same listener", () => {
+  const sdk = new FileExplorerSDK();
+  const listener = vi.fn();
+  const first = sdk.subscribe(listener);
+  const duplicate = sdk.subscribe(listener);
+
+  first();
+  const stop = sdk.subscribe(listener);
+  first();
+  duplicate();
+  sdk.createFile("root", "Notes");
+  stop();
+  sdk.undo();
+
+  expect(listener).toHaveBeenCalledOnce();
+});

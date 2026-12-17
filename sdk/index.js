@@ -15,7 +15,7 @@ export class FileExplorerSDK {
   #nodes;
   #past = [];
   #future = [];
-  #listeners = new Set();
+  #listeners = new Map();
 
   constructor(initialize) {
     const root = Object.freeze({
@@ -39,11 +39,15 @@ export class FileExplorerSDK {
       throw new TypeError("Listener must be a function");
     }
 
-    this.#listeners.add(listener);
+    if (this.#listeners.has(listener)) return this.#listeners.get(listener);
 
-    return () => {
-      this.#listeners.delete(listener);
+    const unsubscribe = () => {
+      // A stale cleanup must not remove a later registration of the same listener.
+      if (this.#listeners.get(listener) === unsubscribe) this.#listeners.delete(listener);
     };
+
+    this.#listeners.set(listener, unsubscribe);
+    return unsubscribe;
   };
 
   #publish(nodes, type, item = null) {
@@ -51,7 +55,7 @@ export class FileExplorerSDK {
     const event = Object.freeze({ type, item });
 
     // Changes to subscriptions take effect on the next event.
-    for (const listener of [...this.#listeners]) {
+    for (const listener of [...this.#listeners.keys()]) {
       try {
         listener(event);
       } catch (error) {

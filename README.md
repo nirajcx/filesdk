@@ -4,20 +4,24 @@ A JavaScript SDK for managing files and folders in memory. It supports nested
 folders, search, undo and redo, change subscriptions, and atomic transactions.
 The SDK runs independently of React and has no runtime dependencies.
 
-## Run the example
+## Run locally
 
 Use Node.js 24 and npm. From the repository root, run the following commands.
 
 ```sh
 npm ci
-npm run example
-npm test
+npm run dev
 ```
 
-The root package manages two npm workspaces. [sdk](sdk/) contains the library
-and its tests. [demo](demo/) depends on the local SDK and is ready for the
-React app. Install dependencies once at the root. The demo can then import
-`FileExplorerSDK` from `"file-explorer-sdk"`.
+Open the local URL printed by Vite. The [React demo](demo/) imports the
+[SDK](sdk/) through npm workspaces. Both packages share the root install.
+
+| Command | Purpose |
+| --- | --- |
+| `npm run build` | Build the demo in `demo/dist` |
+| `npm run preview` | Serve the production build locally |
+| `npm run example` | Run the standalone SDK example |
+| `npm test` | Run the workspace test suites |
 
 The [example](examples/main.js) starts with this tree, then runs through edits,
 searches, undo and redo, and a bulk delete. It also prints a few expected errors
@@ -221,7 +225,7 @@ finishes. Rollback covers only SDK data.
 ## How the SDK stores data
 
 [The SDK](sdk/index.js) owns the current snapshot, two history stacks, and a
-set of listeners. Each item has an `id`, `name`, `type`, and `parentId`. The
+map of listeners to cleanup functions. Each item has an `id`, `name`, `type`, and `parentId`. The
 root's parent is `null`. Folders also store an ordered array of child IDs.
 
 - [Tree operations](sdk/tree.js) look up items by ID and build nested objects
@@ -236,14 +240,63 @@ root's parent is `null`. Folders also store an ordered array of child IDs.
 The map, item records, and child ID arrays are frozen. Tree views and search
 results can be read without giving callers write access to internal state.
 
+## React rendering
+
+The demo reads the SDK snapshot through `useSyncExternalStore`. Selection,
+expansion, clipboard state and search controls live in React. A separate
+subscription keeps the ten most recent changes available while Details is
+closed. Both subscriptions clean up on unmount.
+
+### Sidebar observations
+
+The following counts came from the same sequence in headless Chrome with
+the sample tree expanded. Both production builds had temporary logging enabled
+for the comparison. Each call to the component that renders one sidebar row
+counts once. The numbers exclude list traversal, unmounts and DOM updates.
+
+| Action | Before | After |
+| --- | ---: | ---: |
+| Open the demo | 8 | 8 |
+| Type `r` in search | 8 | 0 |
+| Clear search | 8 | 0 |
+| Select Resume.pdf | 8 | 2 |
+| Collapse Documents | 6 | 1 |
+| Expand Documents | 8 | 3 |
+| Create Draft.txt in My Files | 9 | 3 |
+| Select Resume.pdf again, then measure only its rename to CV.pdf | 9 | 1 |
+| Open Documents, then measure only its deletion | 6 | 1 |
+| Undo the folder deletion | 9 | 4 |
+| Switch to list view | 9 | 0 |
+
+During development, [FileTree](demo/src/components/FileTree.jsx) logs
+`[tree]` and the item name. Strict Mode can produce extra calls in development.
+The regular production build omits these logs.
+
+### Why the counts changed
+
+- The sidebar receives stable open and toggle callbacks. Typing in search or
+  changing the grid layout leaves the sidebar props unchanged.
+- Expanded lists read the latest tree context. Each memoized row receives its
+  own immutable item and individual flags. Renaming a nested file updates its
+  row even when its parent folder keeps the same reference. Expanded lists
+  still visit visible children when the context changes.
+- [Explorer](demo/src/Explorer.jsx) caches search results and folder groups
+  across unrelated UI changes. A new SDK snapshot invalidates the cache so
+  edits appear in the current search. The clipboard shortcut listener stays
+  attached while reading the latest selection and destination.
+
 ## Tests
 
-[Vitest tests](sdk/tests/) cover initialization, edits, validation, mutation
-protection, search, history, subscriptions, and transaction rollback. Run the
-whole suite or focus on one file.
+The [SDK tests](sdk/tests/) cover initialization, edits, validation, mutation
+protection, search, history, subscriptions, and transaction rollback. The
+[React tests](demo/tests/) use Vitest, React Testing Library and jsdom to
+check subscription cleanup, UI updates, validation errors, clipboard behavior
+and pagination. The tests simulate opening and closing native dialogs in jsdom.
+Run both suites from the repository root or target one workspace.
 
 ```sh
 npm test
+npm test -w demo
 npm test -w sdk -- tests/initialization.test.js
 ```
 
@@ -251,8 +304,8 @@ npm test -w sdk -- tests/initialization.test.js
 
 - The JavaScript SDK and command-line example are implemented. Atomic
   transactions are the completed bonus feature. Recursive copy is also available.
-- The React and Vite application, UI tests, render observations, and
-  multi-selection controls are pending. The example demonstrates bulk
+- The React demo supports single-item operations. Multi-selection and bulk
+  deletion in the UI are pending. The standalone example demonstrates bulk
   deletion through the SDK.
 - Files contain metadata only. Closing the process or creating a new instance
   starts a new session. There is no disk or database storage.
