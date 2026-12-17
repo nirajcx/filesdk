@@ -4,6 +4,9 @@ A JavaScript SDK for managing files and folders in memory. It supports nested
 folders, search, undo and redo, change subscriptions, and atomic transactions.
 The SDK runs independently of React and has no runtime dependencies.
 
+[View the illustrated guide (PDF)](File-Explorer-SDK-Guide.pdf) for a walkthrough
+of the React demo, SDK design decisions, and API examples.
+
 ## Run locally
 
 Use Node.js 24 and npm. From the repository root, run the following commands.
