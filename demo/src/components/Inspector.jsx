@@ -20,13 +20,22 @@ function Inspector({ item, path, close, activities }) {
       <h3>{item.name}</h3>
       <dl>
         <dt>Type</dt>
-        <dd>{folder ? "Folder" : type === "file" ? "File" : type.toUpperCase() + " file"}</dd>
+        <dd>
+          {folder
+            ? "Folder"
+            : type === "file"
+              ? "File"
+              : type.toUpperCase() + " file"}
+        </dd>
         <dt>Location</dt>
         <dd>{path || "Root"}</dd>
         {folder && (
           <>
             <dt>Contains</dt>
-            <dd>{item.children.length} items</dd>
+            <dd>
+              {item.children.length}{" "}
+              {item.children.length === 1 ? "item" : "items"}
+            </dd>
           </>
         )}
       </dl>

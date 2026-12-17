@@ -99,6 +99,36 @@ test("deleting a copied item's parent clears the clipboard even after undo", () 
   select("Resume.pdf");
 });
 
+test("grid and list distinguish same-name search results by type and location", () => {
+  const docs = explorer.search("Documents").items[0];
+  explorer.createFile(docs.id, "Images");
+  render(<App />);
+  fireEvent.change(screen.getByRole("searchbox"), {
+    target: { value: "images" },
+  });
+
+  const results = within(screen.getByRole("main"));
+  function checkMatches() {
+    expect(
+      results.getByRole("button", { name: /Images Folder · My Files$/ }),
+    ).toBeDefined();
+    expect(
+      results.getByRole("button", {
+        name: /Images File · My Files \/ Documents$/,
+      }),
+    ).toBeDefined();
+  }
+
+  checkMatches();
+  click("List view");
+  checkMatches();
+  fireEvent.change(screen.getByLabelText("Filter by type"), {
+    target: { value: "file" },
+  });
+  expect(results.queryByText("Folder · My Files")).toBeNull();
+  expect(results.getByText("File · My Files / Documents")).toBeDefined();
+});
+
 test("search reacts to edits while the details panel is closed", () => {
   render(<App />);
   select("Resume.pdf");

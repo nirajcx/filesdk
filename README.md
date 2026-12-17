@@ -16,12 +16,12 @@ npm run dev
 Open the local URL printed by Vite. The [React demo](demo/) imports the
 [SDK](sdk/) through npm workspaces. Both packages share the root install.
 
-| Command | Purpose |
-| --- | --- |
-| `npm run build` | Build the demo in `demo/dist` |
+| Command           | Purpose                            |
+| ----------------- | ---------------------------------- |
+| `npm run build`   | Build the demo in `demo/dist`      |
 | `npm run preview` | Serve the production build locally |
-| `npm run example` | Run the standalone SDK example |
-| `npm test` | Run the workspace test suites |
+| `npm run example` | Run the standalone SDK example     |
+| `npm test`        | Run the workspace test suites      |
 
 The [example](examples/main.js) starts with this tree, then runs through edits,
 searches, undo and redo, and a bulk delete. It also prints a few expected errors
@@ -152,6 +152,10 @@ type uses the name as a tie-breaker. Names sort numerically, so File 2 comes
 before File 10 in ascending order. A page beyond the last returns an empty
 `items` array. Invalid options and non-string queries throw.
 
+In the demo, both grid and list views show each match's name, type and
+parent location. For example, **Resume.pdf** shows **File · My Files / Documents**.
+This lets you distinguish matches with the same name in different folders.
+
 ### Undo and redo
 
 | Method      | Return value                                                     |
@@ -275,19 +279,19 @@ the sample tree expanded. Both production builds had temporary logging enabled
 for the comparison. Each call to the component that renders one sidebar row
 counts once. The numbers exclude list traversal, unmounts and DOM updates.
 
-| Action | Before | After |
-| --- | ---: | ---: |
-| Open the demo | 8 | 8 |
-| Type `r` in search | 8 | 0 |
-| Clear search | 8 | 0 |
-| Select Resume.pdf | 8 | 2 |
-| Collapse Documents | 6 | 1 |
-| Expand Documents | 8 | 3 |
-| Create Draft.txt in My Files | 9 | 3 |
-| Select Resume.pdf again, then measure only its rename to CV.pdf | 9 | 1 |
-| Open Documents, then measure only its deletion | 6 | 1 |
-| Undo the folder deletion | 9 | 4 |
-| Switch to list view | 9 | 0 |
+| Action                                                          | Before | After |
+| --------------------------------------------------------------- | -----: | ----: |
+| Open the demo                                                   |      8 |     8 |
+| Type `r` in search                                              |      8 |     0 |
+| Clear search                                                    |      8 |     0 |
+| Select Resume.pdf                                               |      8 |     2 |
+| Collapse Documents                                              |      6 |     1 |
+| Expand Documents                                                |      8 |     3 |
+| Create Draft.txt in My Files                                    |      9 |     3 |
+| Select Resume.pdf again, then measure only its rename to CV.pdf |      9 |     1 |
+| Open Documents, then measure only its deletion                  |      6 |     1 |
+| Undo the folder deletion                                        |      9 |     4 |
+| Switch to list view                                             |      9 |     0 |
 
 During development, [FileTree](demo/src/components/FileTree.jsx) logs
 `[tree]` and the item name. Strict Mode can produce extra calls in development.
@@ -312,7 +316,8 @@ The [SDK tests](sdk/tests/) cover initialization, edits, validation, mutation
 protection, search, history, subscriptions, and transaction rollback. The
 [React tests](demo/tests/) use Vitest, React Testing Library and jsdom to
 check subscription cleanup, UI updates, validation errors, clipboard behavior,
-pagination, multi-selection and rollback. The tests simulate opening and closing native dialogs in jsdom.
+pagination, multi-selection and rollback. The tests simulate opening and
+closing native dialogs in jsdom.
 Run both suites from the repository root or target one workspace.
 
 ```sh
@@ -321,12 +326,21 @@ npm test -w demo
 npm test -w sdk -- tests/initialization.test.js
 ```
 
-## Project status and limitations
+## Completed bonus features
 
-- The JavaScript SDK and command-line example are implemented. Atomic
-  transactions are the completed bonus feature. Recursive copy is also available.
-- The React demo implements multi-selection and atomic bulk deletion. It
-  also supports copying, cutting and moving several items at once.
+1. **[Atomic transactions](#atomic-transactions)** group several edits into
+   one undo step and one change notification. If any edit fails, the SDK
+   discards the entire batch.
+2. **[Multi-selection and bulk deletion](#working-with-a-selection)** let you
+   select items across pages and delete them in one transaction. Selecting
+   a folder and a child deletes the branch once. A successful delete clears
+   the selection. A failed delete keeps it available for retry.
+
+The demo also supports recursive folder copies and bulk copy, cut, paste
+and move.
+
+## Known limitations
+
 - Files contain metadata only. Closing the process or creating a new instance
   starts a new session. There is no disk or database storage.
 - History has no size limit. Large trees and long editing sessions can use

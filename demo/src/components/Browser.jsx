@@ -2,6 +2,17 @@ import { memo } from "react";
 import { Check, ChevronLeft, ChevronRight, FolderOpen } from "lucide-react";
 import { Artwork, ItemIcon, format } from "./Artwork.jsx";
 
+function caption(item, path) {
+  if (item.path) {
+    const type = item.type === "folder" ? "Folder" : "File";
+    return `${type} · ${path(item)}`;
+  }
+  if (item.type === "file") return path(item);
+
+  const count = item.children.length;
+  return `${count} ${count === 1 ? "item" : "items"}`;
+}
+
 function Browser({
   groups,
   layout,
@@ -57,12 +68,12 @@ function Browser({
                     <span className="caption">
                       <ItemIcon item={item} />
                       <span>
-                        <strong>{item.name}</strong>
-                        <small>
-                          {item.path ||
-                            (item.children
-                              ? `${item.children.length} items`
-                              : path(item))}
+                        <strong>{item.name}</strong>{" "}
+                        <small
+                          className={item.path ? "result-location" : undefined}
+                          title={item.path}
+                        >
+                          {caption(item, path)}
                         </small>
                       </span>
                     </span>

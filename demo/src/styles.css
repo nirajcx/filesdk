@@ -87,7 +87,11 @@ svg,
   min-height: 100dvh;
 }
 .show-details {
-  grid-template-columns: clamp(222px, 19vw, 282px) minmax(0, 1fr) clamp(260px, 22vw, 340px);
+  grid-template-columns: clamp(222px, 19vw, 282px) minmax(0, 1fr) clamp(
+      260px,
+      22vw,
+      340px
+    );
 }
 header {
   grid-column: 1/-1;
@@ -364,6 +368,10 @@ section {
   color: var(--muted);
   margin-top: 2px;
   font-size: 12px;
+}
+.caption .result-location {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .enter {
   display: none;
